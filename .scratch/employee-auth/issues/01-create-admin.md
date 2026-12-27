@@ -6,14 +6,14 @@
 
 **Status:** done
 
-- [ ] The project's first generated migration creates the Employees table with the fields in the spec, and email is unique.
-- [ ] The command creates an Employee who is an Admin and is active.
-- [ ] The password does not appear on screen while it is typed, and it cannot be passed as a command argument.
-- [ ] The database contains a salted `scrypt` hash with its cost parameters, and never the raw password.
-- [ ] The email is stored trimmed and lowercased; the name is stored trimmed.
-- [ ] A taken email, in any letter case, makes the command exit with an error and change nothing.
-- [ ] An invalid name, email or password length makes the command exit with an error and change nothing.
-- [ ] Tests run the real migrations on an in-memory database and call the same function that the command uses.
-- [ ] The hidden prompt is checked by hand, and the result is reported.
-- [ ] No new packages are added.
-- [ ] The README describes the command and the first-run order: migrations first, then the first Admin.
+- [x] The project's first generated migration creates the Employees table with the fields in the spec, and email is unique.
+- [x] The command creates an Employee who is an Admin and is active.
+- [x] The password does not appear on screen while it is typed, and it cannot be passed as a command argument.
+- [x] The database contains a salted `scrypt` hash with its cost parameters, and never the raw password.
+- [x] The email is stored trimmed and lowercased; the name is stored trimmed.
+- [x] A taken email, in any letter case, makes the command exit with an error and change nothing.
+- [x] An invalid name, email or password length makes the command exit with an error and change nothing.
+- [x] Tests run the real migrations on an in-memory database and call the same function that the command uses.
+- [x] The hidden prompt is checked by hand, and the result is reported.
+- [x] No new packages are added.
+- [x] The README describes the command and the first-run order: migrations first, then the first Admin.
