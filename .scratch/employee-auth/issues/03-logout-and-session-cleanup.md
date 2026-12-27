@@ -4,13 +4,13 @@
 
 **Blocked by:** 02: Log in and require authentication by default.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `POST /auth/logout` returns 204, deletes the current session and clears the cookie.
-- [ ] After logout, the old token returns 401, even when it is sent again by hand.
-- [ ] Logout does not affect other sessions of the same Employee.
-- [ ] Logout without a session returns 401 `UNAUTHENTICATED`.
-- [ ] A successful login deletes the session whose token came with the request. Sessions on other devices keep working.
-- [ ] A failed login does not delete the session that came with the request.
-- [ ] A successful login deletes all expired sessions of all Employees, and no other sessions.
-- [ ] The README describes logout.
+- [x] `POST /auth/logout` returns 204, deletes the current session and clears the cookie.
+- [x] After logout, the old token returns 401, even when it is sent again by hand.
+- [x] Logout does not affect other sessions of the same Employee.
+- [x] Logout without a session returns 401 `UNAUTHENTICATED`.
+- [x] A successful login deletes the session whose token came with the request. Sessions on other devices keep working.
+- [x] A failed login does not delete the session that came with the request.
+- [x] A successful login deletes all expired sessions of all Employees, and no other sessions.
+- [x] The README describes logout.
