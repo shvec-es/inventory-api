@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering and listing Employees, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -65,7 +65,7 @@ Every route requires a session, except `GET /health` and `POST /auth/login`. Thi
 
 Without a valid session, a protected route returns `401` with the code `UNAUTHENTICATED`.
 
-The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
+The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. The one exception is an `id` with broken percent-encoding, such as `%`: Express rejects it before the Admin check, so the response is `400`. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
 
 ### `GET /health`
 
@@ -80,7 +80,7 @@ Takes a JSON body with `email` and `password`. The case of the email does not ma
 
 - `200`: returns the Employee and sets the `session` cookie. The session lasts seven days and using it does not extend it. An Employee can have several sessions at once. If the request comes with a session cookie, the new session replaces that one; sessions on other devices stay. Login also deletes all expired sessions from the database.
 - `400 VALIDATION_ERROR`: the body is not valid JSON, or a field is missing, invalid or unknown.
-- `401 INVALID_CREDENTIALS`: the email or the password is wrong. The response does not say which. The session that came with the request stays.
+- `401 INVALID_CREDENTIALS`: the email or the password is wrong, or the Employee is deactivated. The response does not say which. The session that came with the request stays.
 
 An Employee looks like this:
 
@@ -127,6 +127,23 @@ Registers an Employee. Only an Admin can use it. Takes a JSON body with `name`, 
 ### `GET /employees`
 
 Returns `200` with an array of all Employees, including deactivated ones. Only an Admin can use it. The array is sorted by name in Ukrainian alphabetical order and has no pagination.
+
+### `POST /employees/:id/deactivate`
+
+Removes an Employee's access immediately and ends all their sessions. Only an Admin can use it. Takes no body. The Employee stays in the list with `isActive` set to `false`, and their email stays taken.
+
+- `204`: the Employee is inactive, also if they already were.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer.
+- `404 EMPLOYEE_NOT_FOUND`: no Employee has this `id`.
+- `409 CANNOT_DEACTIVATE_SELF`: Admins can deactivate each other but not themselves, so at least one active Admin always remains.
+
+### `POST /employees/:id/activate`
+
+Gives a deactivated Employee access again. Only an Admin can use it. Takes no body. The Employee logs in with their previous password; their old sessions do not come back.
+
+- `204`: the Employee is active, also if they already were.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer.
+- `404 EMPLOYEE_NOT_FOUND`: no Employee has this `id`.
 
 ### Errors
 

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { employees } from "../db/schema.js";
 import { type Employee, employeeColumns } from "./employee.service.js";
@@ -13,7 +13,8 @@ export interface Credentials {
 
 /**
  * Starts a session in place of the one that `currentToken` belongs to, if any.
- * Returns `undefined` and keeps that session if the credentials are wrong.
+ * Returns `undefined` and keeps that session if the credentials are wrong or the
+ * Employee is deactivated.
  */
 export async function login(
   db: Db,
@@ -21,7 +22,7 @@ export async function login(
   currentToken?: string,
 ): Promise<{ employee: Employee; token: string } | undefined> {
   const found = db
-    .select({ employee: employeeColumns, passwordHash: employees.passwordHash })
+    .select({ id: employees.id, passwordHash: employees.passwordHash })
     .from(employees)
     .where(eq(employees.email, email))
     .get();
@@ -34,8 +35,18 @@ export async function login(
   if (!(await verifyPassword(password, found.passwordHash))) {
     return undefined;
   }
+  // Read again: the Employee can be deactivated during the password check.
+  // Nothing may be awaited between this and createSession.
+  const employee = db
+    .select(employeeColumns)
+    .from(employees)
+    .where(and(eq(employees.id, found.id), eq(employees.isActive, true)))
+    .get();
+  if (!employee) {
+    return undefined;
+  }
   return {
-    employee: found.employee,
-    token: createSession(db, found.employee.id, currentToken),
+    employee,
+    token: createSession(db, employee.id, currentToken),
   };
 }

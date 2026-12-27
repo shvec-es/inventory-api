@@ -40,7 +40,10 @@ export function createSession(
   return token;
 }
 
-/** Returns the Employee whose session this is, unless it is unknown or expired. */
+/**
+ * Returns the Employee whose session this is, unless it is unknown or expired or
+ * the Employee is deactivated.
+ */
 export function findSessionEmployee(
   db: Db,
   token: string,
@@ -53,6 +56,7 @@ export function findSessionEmployee(
       and(
         eq(sessions.tokenHash, hashToken(token)),
         gt(sessions.expiresAt, new Date()),
+        eq(employees.isActive, true),
       ),
     )
     .get();

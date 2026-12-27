@@ -1,7 +1,8 @@
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
-import { employees } from "../db/schema.js";
+import { employees, sessions } from "../db/schema.js";
 import { hashPassword } from "./password.service.js";
 
 export type Employee = Omit<typeof employees.$inferSelect, "passwordHash">;
@@ -63,6 +64,35 @@ export function registerEmployee(
   employee: NewEmployee,
 ): Promise<Employee> {
   return insertEmployee(db, employee, { isAdmin: false });
+}
+
+/**
+ * Removes the Employee's access and ends all their sessions. Returns `false` if
+ * there is no such Employee.
+ */
+export function deactivateEmployee(db: Db, id: number): boolean {
+  return db.transaction((tx) => {
+    tx.delete(sessions).where(eq(sessions.employeeId, id)).run();
+    const { changes } = tx
+      .update(employees)
+      .set({ isActive: false })
+      .where(eq(employees.id, id))
+      .run();
+    return changes > 0;
+  });
+}
+
+/**
+ * Gives access back with the previous password. Returns `false` if there is no
+ * such Employee.
+ */
+export function activateEmployee(db: Db, id: number): boolean {
+  const { changes } = db
+    .update(employees)
+    .set({ isActive: true })
+    .where(eq(employees.id, id))
+    .run();
+  return changes > 0;
 }
 
 async function insertEmployee(

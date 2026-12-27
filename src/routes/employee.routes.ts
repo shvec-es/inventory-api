@@ -1,6 +1,8 @@
 import { Router } from "express";
 import {
   getEmployees,
+  postActivate,
+  postDeactivate,
   postEmployee,
 } from "../controllers/employee.controller.js";
 import type { Db } from "../db/client.js";
@@ -11,5 +13,7 @@ export function employeeRoutes(db: Db): Router {
   const router = Router();
   router.get("/employees", requireAdmin, getEmployees(db));
   router.post("/employees", requireAdmin, jsonBody, postEmployee(db));
+  router.post("/employees/:id/deactivate", requireAdmin, postDeactivate(db));
+  router.post("/employees/:id/activate", requireAdmin, postActivate(db));
   return router;
 }
