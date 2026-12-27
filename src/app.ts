@@ -4,6 +4,7 @@ import { errorHandler } from "./middleware/error-handler.js";
 import { notFound } from "./middleware/not-found.js";
 import { requireSession } from "./middleware/require-session.js";
 import { authRoutes, loginRoutes } from "./routes/auth.routes.js";
+import { employeeRoutes } from "./routes/employee.routes.js";
 import { healthRoutes } from "./routes/health.routes.js";
 
 export function createApp({
@@ -20,6 +21,7 @@ export function createApp({
 
   app.use(requireSession(db));
   app.use(authRoutes(db, { cookieSecure }));
+  app.use(employeeRoutes(db));
   app.use(notFound);
   app.use(errorHandler);
   return app;

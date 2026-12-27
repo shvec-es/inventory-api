@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering and listing Employees, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -65,6 +65,8 @@ Every route requires a session, except `GET /health` and `POST /auth/login`. Thi
 
 Without a valid session, a protected route returns `401` with the code `UNAUTHENTICATED`.
 
+The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
+
 ### `GET /health`
 
 Runs a test query against the database.
@@ -113,6 +115,18 @@ curl -b /tmp/inventory-cookies.txt http://localhost:3000/auth/me
 curl -b /tmp/inventory-cookies.txt -c /tmp/inventory-cookies.txt \
   -X POST http://localhost:3000/auth/logout
 ```
+
+### `POST /employees`
+
+Registers an Employee. Only an Admin can use it. Takes a JSON body with `name`, `email` and `password`, the initial password. The name has 1 to 100 characters and the password has 12 to 128.
+
+- `201`: returns the new Employee, who is active, is not an Admin and can log in.
+- `400 VALIDATION_ERROR`: the body is not valid JSON, or a field is missing, invalid or unknown. `isAdmin` is an unknown field here; only `npm run admin:create` creates an Admin.
+- `409 EMAIL_TAKEN`: another Employee, active or not, has this email in any letter case.
+
+### `GET /employees`
+
+Returns `200` with an array of all Employees, including deactivated ones. Only an Admin can use it. The array is sorted by name in Ukrainian alphabetical order and has no pagination.
 
 ### Errors
 

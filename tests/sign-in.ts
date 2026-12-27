@@ -14,11 +14,14 @@ export function createOlena(db: Db) {
   return createAdmin(db, olena);
 }
 
-/** Logs in as Olena over HTTP and returns the `Cookie` header for later requests. */
-export async function signIn(app: Express): Promise<string> {
+/** Logs in over HTTP, as Olena by default, and returns the `Cookie` header for later requests. */
+export async function signIn(
+  app: Express,
+  { email, password }: { email: string; password: string } = olena,
+): Promise<string> {
   const response = await request(app)
     .post("/auth/login")
-    .send({ email: olena.email, password: olena.password })
+    .send({ email, password })
     .expect(200);
   const cookie = response.get("Set-Cookie")?.[0]?.split(";")[0];
   if (!cookie) {
