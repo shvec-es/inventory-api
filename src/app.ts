@@ -19,7 +19,7 @@ export function createApp({
   app.use(loginRoutes(db, { cookieSecure }));
 
   app.use(requireSession(db));
-  app.use(authRoutes());
+  app.use(authRoutes(db, { cookieSecure }));
   app.use(notFound);
   app.use(errorHandler);
   return app;

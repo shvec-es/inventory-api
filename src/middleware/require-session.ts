@@ -10,6 +10,8 @@ declare global {
     interface Locals {
       /** The signed-in Employee. Set only on routes behind `requireSession`. */
       employee: Employee;
+      /** The token of the current session. Set together with `employee`. */
+      sessionToken: string;
     }
   }
 }
@@ -22,6 +24,7 @@ export function requireSession(db: Db): RequestHandler {
       throw new ApiError(401, "UNAUTHENTICATED", "Log in to continue");
     }
     res.locals.employee = employee;
+    res.locals.sessionToken = token;
     next();
   };
 }

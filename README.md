@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login for Employees and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -76,9 +76,9 @@ Runs a test query against the database.
 
 Takes a JSON body with `email` and `password`. The case of the email does not matter.
 
-- `200`: returns the Employee and sets the `session` cookie. The session lasts seven days and using it does not extend it. An Employee can have several sessions at once.
+- `200`: returns the Employee and sets the `session` cookie. The session lasts seven days and using it does not extend it. An Employee can have several sessions at once. If the request comes with a session cookie, the new session replaces that one; sessions on other devices stay. Login also deletes all expired sessions from the database.
 - `400 VALIDATION_ERROR`: the body is not valid JSON, or a field is missing, invalid or unknown.
-- `401 INVALID_CREDENTIALS`: the email or the password is wrong. The response does not say which.
+- `401 INVALID_CREDENTIALS`: the email or the password is wrong. The response does not say which. The session that came with the request stays.
 
 An Employee looks like this:
 
@@ -93,6 +93,13 @@ An Employee looks like this:
 }
 ```
 
+### `POST /auth/logout`
+
+Takes no body. Ends the current session and clears the `session` cookie. Sessions on other devices stay.
+
+- `204`: the session is deleted, so its token no longer works.
+- `401 UNAUTHENTICATED`: there is no valid session.
+
 ### `GET /auth/me`
 
 Returns `200` with the signed-in Employee.
@@ -103,6 +110,8 @@ To try it with curl, save the cookie at login and send it later. The first comma
 curl -c /tmp/inventory-cookies.txt -H 'Content-Type: application/json' \
   -d @- http://localhost:3000/auth/login
 curl -b /tmp/inventory-cookies.txt http://localhost:3000/auth/me
+curl -b /tmp/inventory-cookies.txt -c /tmp/inventory-cookies.txt \
+  -X POST http://localhost:3000/auth/logout
 ```
 
 ### Errors
@@ -121,7 +130,7 @@ src/
   config.ts          Environment variables
   app.ts             Builds the Express app
   api-error.ts       Error that is sent to the client as is
-  session-cookie.ts  Sets and reads the session cookie
+  session-cookie.ts  Sets, reads and clears the session cookie
   server.ts          Starts the server
   create-admin.ts    Command that creates an Admin
 tests/               Automated tests

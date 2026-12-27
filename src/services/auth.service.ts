@@ -11,10 +11,14 @@ export interface Credentials {
   password: string;
 }
 
-/** Starts a session, or returns `undefined` if the credentials are wrong. */
+/**
+ * Starts a session in place of the one that `currentToken` belongs to, if any.
+ * Returns `undefined` and keeps that session if the credentials are wrong.
+ */
 export async function login(
   db: Db,
   { email, password }: Credentials,
+  currentToken?: string,
 ): Promise<{ employee: Employee; token: string } | undefined> {
   const found = db
     .select({ employee: employeeColumns, passwordHash: employees.passwordHash })
@@ -32,6 +36,6 @@ export async function login(
   }
   return {
     employee: found.employee,
-    token: createSession(db, found.employee.id),
+    token: createSession(db, found.employee.id, currentToken),
   };
 }

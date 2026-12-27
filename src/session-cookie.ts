@@ -1,7 +1,12 @@
-import type { Request, Response } from "express";
+import type { CookieOptions, Request, Response } from "express";
 import { SESSION_LIFETIME_MS } from "./services/session.service.js";
 
 const COOKIE_NAME = "session";
+
+/** A browser clears a cookie only if these match the ones it was set with. */
+function cookieAttributes(secure: boolean): CookieOptions {
+  return { httpOnly: true, sameSite: "lax", path: "/", secure };
+}
 
 export function setSessionCookie(
   res: Response,
@@ -9,12 +14,16 @@ export function setSessionCookie(
   { secure }: { secure: boolean },
 ): void {
   res.cookie(COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
+    ...cookieAttributes(secure),
     maxAge: SESSION_LIFETIME_MS,
-    secure,
   });
+}
+
+export function clearSessionCookie(
+  res: Response,
+  { secure }: { secure: boolean },
+): void {
+  res.clearCookie(COOKIE_NAME, cookieAttributes(secure));
 }
 
 export function readSessionToken(req: Request): string | undefined {

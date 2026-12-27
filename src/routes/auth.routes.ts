@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { getMe, postLogin } from "../controllers/auth.controller.js";
+import {
+  getMe,
+  postLogin,
+  postLogout,
+} from "../controllers/auth.controller.js";
 import type { Db } from "../db/client.js";
 import { jsonBody } from "../middleware/json-body.js";
 
@@ -13,8 +17,9 @@ export function loginRoutes(
   return router;
 }
 
-export function authRoutes(): Router {
+export function authRoutes(db: Db, options: { cookieSecure: boolean }): Router {
   const router = Router();
   router.get("/auth/me", getMe);
+  router.post("/auth/logout", postLogout(db, options));
   return router;
 }
