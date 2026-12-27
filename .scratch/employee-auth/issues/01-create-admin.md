@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The project's first generated migration creates the Employees table with the fields in the spec, and email is unique.
 - [ ] The command creates an Employee who is an Admin and is active.
