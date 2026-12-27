@@ -9,10 +9,12 @@ export type Employee = Omit<typeof employees.$inferSelect, "passwordHash">;
 
 export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
 
+export const passwordSchema = z.string().min(12).max(128);
+
 export const newEmployeeSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   email: emailSchema,
-  password: z.string().min(12).max(128),
+  password: passwordSchema,
 });
 
 export type NewEmployeeInput = z.input<typeof newEmployeeSchema>;
@@ -83,7 +85,7 @@ export function deactivateEmployee(db: Db, id: number): boolean {
 }
 
 /**
- * Gives access back with the previous password. Returns `false` if there is no
+ * Gives access back without changing the password. Returns `false` if there is no
  * such Employee.
  */
 export function activateEmployee(db: Db, id: number): boolean {
@@ -93,6 +95,28 @@ export function activateEmployee(db: Db, id: number): boolean {
     .where(eq(employees.id, id))
     .run();
   return changes > 0;
+}
+
+/**
+ * Replaces the password and ends all sessions of the Employee. The password is
+ * already validated by `passwordSchema`. Returns `false` if there is no such
+ * Employee.
+ */
+export async function setEmployeePassword(
+  db: Db,
+  id: number,
+  password: string,
+): Promise<boolean> {
+  const passwordHash = await hashPassword(password);
+  return db.transaction((tx) => {
+    tx.delete(sessions).where(eq(sessions.employeeId, id)).run();
+    const { changes } = tx
+      .update(employees)
+      .set({ passwordHash })
+      .where(eq(employees.id, id))
+      .run();
+    return changes > 0;
+  });
 }
 
 async function insertEmployee(

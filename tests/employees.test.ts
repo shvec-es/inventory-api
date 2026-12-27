@@ -1,3 +1,4 @@
+import { scryptSync } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Express } from "express";
 import request from "supertest";
@@ -48,6 +49,20 @@ function deactivate(id: number | string, cookie = adminCookie) {
 
 function activate(id: number | string, cookie = adminCookie) {
   return request(app).post(`/employees/${id}/activate`).set("Cookie", cookie);
+}
+
+const newPassword = "a brand new password";
+
+function setPassword(
+  id: number | string,
+  body: string | object = { password: newPassword },
+  cookie = adminCookie,
+) {
+  return request(app)
+    .put(`/employees/${id}/password`)
+    .set("Cookie", cookie)
+    .set("Content-Type", "application/json")
+    .send(body);
 }
 
 function getMe(cookie: string) {
@@ -313,10 +328,142 @@ describe("POST /employees/:id/activate", () => {
   });
 });
 
+describe("PUT /employees/:id/password", () => {
+  it("replaces the password", async () => {
+    const id = await registerTaras();
+
+    const response = await setPassword(id);
+
+    expect(response.status).toBe(204);
+    expect(response.text).toBe("");
+    await signIn(app, { ...taras, password: newPassword });
+    const oldPassword = await request(app)
+      .post("/auth/login")
+      .send({ email: taras.email, password: taras.password });
+    expect(oldPassword.status).toBe(401);
+    expect(oldPassword.body.error.code).toBe("INVALID_CREDENTIALS");
+  });
+
+  it("ends all sessions of the Employee and nobody else's", async () => {
+    const id = await registerTaras();
+    const phone = await signIn(app, taras);
+    const computer = await signIn(app, taras);
+
+    await setPassword(id).expect(204);
+
+    await getMe(phone).expect(401);
+    await getMe(computer).expect(401);
+    await getMe(adminCookie).expect(200);
+  });
+
+  it("lets an Admin set another Admin's password", async () => {
+    const { id } = await createAdmin(db, taras);
+
+    await setPassword(id).expect(204);
+
+    await signIn(app, { ...taras, password: newPassword });
+  });
+
+  it("lets an Admin set their own password, which ends their session", async () => {
+    const me = await getMe(adminCookie);
+
+    await setPassword(me.body.id).expect(204);
+
+    await getMe(adminCookie).expect(401);
+    await signIn(app, { ...olena, password: newPassword });
+  });
+
+  it("keeps a deactivated Employee inactive", async () => {
+    const id = await registerTaras();
+    await deactivate(id).expect(204);
+
+    await setPassword(id).expect(204);
+
+    const logIn = () =>
+      request(app)
+        .post("/auth/login")
+        .send({ email: taras.email, password: newPassword });
+    await logIn().expect(401);
+    await activate(id).expect(204);
+    await logIn().expect(200);
+  });
+
+  it("stops a login with the old password that is in progress", async () => {
+    const id = await registerTaras();
+    // Four times the usual cost, so that checking the old password takes much
+    // longer than hashing the new one.
+    const cost = { N: 16384, r: 8, p: 20 };
+    const salt = Buffer.alloc(16);
+    const key = scryptSync(taras.password, salt, 64, cost);
+    const passwordHash = `scrypt$${cost.N}$${cost.r}$${cost.p}$${salt.toString("base64")}$${key.toString("base64")}`;
+    db.update(employees)
+      .set({ passwordHash })
+      .where(eq(employees.id, id))
+      .run();
+    // The slow hash is valid: without the change, the login succeeds.
+    await signIn(app, taras);
+    const login = request(app)
+      .post("/auth/login")
+      .send({ email: taras.email, password: taras.password })
+      .then((response) => response);
+
+    await setPassword(id).expect(204);
+
+    const response = await login;
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("INVALID_CREDENTIALS");
+    expect(response.get("Set-Cookie")).toBeUndefined();
+  });
+
+  it.each([12, 128])("accepts a password of %i characters", async (length) => {
+    const id = await registerTaras();
+
+    await setPassword(id, { password: "a".repeat(length) }).expect(204);
+  });
+
+  it.each([
+    ["a password of 11 characters", { password: "a".repeat(11) }],
+    ["a password of 129 characters", { password: "a".repeat(129) }],
+    ["a missing password", {}],
+    ["an unknown field", { password: newPassword, isAdmin: true }],
+    ["malformed JSON", '{"password":'],
+  ])(
+    "rejects %s and keeps the old password and sessions",
+    async (_case, body) => {
+      const id = await registerTaras();
+      const cookie = await signIn(app, taras);
+
+      const response = await setPassword(id, body);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: { code: "VALIDATION_ERROR", message: expect.any(String) },
+      });
+      await getMe(cookie).expect(200);
+      await signIn(app, taras);
+    },
+  );
+
+  it.each([
+    ["invalid data", { password: "" }],
+    ["malformed JSON", '{"password":'],
+  ])("checks access before %s", async (_case, body) => {
+    const id = await registerTaras();
+
+    await setPassword(id, body, "").expect(401);
+    await setPassword(id, body, await signIn(app, taras)).expect(403);
+  });
+});
+
 describe.each([
-  ["deactivate", deactivate],
-  ["activate", activate],
-])("the id and access checks of POST /employees/:id/%s", (_name, send) => {
+  ["POST /employees/:id/deactivate", deactivate],
+  ["POST /employees/:id/activate", activate],
+  [
+    "PUT /employees/:id/password",
+    (id: string | number, cookie?: string) =>
+      setPassword(id, undefined, cookie),
+  ],
+])("the id and access checks of %s", (_name, send) => {
   it("responds 404 to an unknown id", async () => {
     const response = await send(999);
 

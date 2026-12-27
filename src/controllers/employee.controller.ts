@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { z } from "zod";
 import { ApiError } from "../api-error.js";
 import type { Db } from "../db/client.js";
 import {
@@ -7,10 +8,14 @@ import {
   EmailTakenError,
   listEmployees,
   newEmployeeSchema,
+  passwordSchema,
   registerEmployee,
+  setEmployeePassword,
 } from "../services/employee.service.js";
 import { parseBody } from "./parse-body.js";
 import { parseId } from "./parse-id.js";
+
+const newPasswordSchema = z.strictObject({ password: passwordSchema });
 
 export function getEmployees(db: Db): RequestHandler {
   return (_req, res) => {
@@ -54,6 +59,17 @@ export function postActivate(db: Db): RequestHandler {
   return (req, res) => {
     const id = parseId(req);
     if (!activateEmployee(db, id)) {
+      throw employeeNotFound(id);
+    }
+    res.status(204).end();
+  };
+}
+
+export function putPassword(db: Db): RequestHandler {
+  return async (req, res) => {
+    const id = parseId(req);
+    const { password } = parseBody(newPasswordSchema, req);
+    if (!(await setEmployeePassword(db, id, password))) {
       throw employeeNotFound(id);
     }
     res.status(204).end();

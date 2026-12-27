@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -33,6 +33,15 @@ curl http://localhost:3000/health
 - It needs an interactive terminal. The password is hidden while you type it, and the command accepts no arguments.
 - The name has 1 to 100 characters and the password has 12 to 128.
 - If the email is taken, in any letter case, or a value is invalid, the command changes nothing and exits with an error.
+
+### If the only Admin forgets their password
+
+1. Run `npm run admin:create` and create another Admin with a different email.
+2. Log in as the new Admin.
+3. Find the first Admin's `id` with `GET /employees`.
+4. Set a new password for them with `PUT /employees/:id/password`.
+
+The first Admin can then log in, and can deactivate the extra Admin if it is no longer needed.
 
 ## Configuration
 
@@ -139,10 +148,18 @@ Removes an Employee's access immediately and ends all their sessions. Only an Ad
 
 ### `POST /employees/:id/activate`
 
-Gives a deactivated Employee access again. Only an Admin can use it. Takes no body. The Employee logs in with their previous password; their old sessions do not come back.
+Gives a deactivated Employee access again. Only an Admin can use it. Takes no body. The Employee logs in with the password they had, or with a new one if an Admin set it in the meantime; their old sessions do not come back.
 
 - `204`: the Employee is active, also if they already were.
 - `400 VALIDATION_ERROR`: the `id` is not a positive integer.
+- `404 EMPLOYEE_NOT_FOUND`: no Employee has this `id`.
+
+### `PUT /employees/:id/password`
+
+Sets a new password for an Employee and ends all their sessions. Only an Admin can use it. Takes a JSON body with `password`, which has 12 to 128 characters. Admins can also set another Admin's password or their own; setting their own ends their current session too, so they must log in again.
+
+- `204`: the new password works and the old one does not. A deactivated Employee stays inactive.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer, the body is not valid JSON, the password is missing or invalid, or there is an unknown field. The old password and sessions keep working.
 - `404 EMPLOYEE_NOT_FOUND`: no Employee has this `id`.
 
 ### Errors

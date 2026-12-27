@@ -35,12 +35,19 @@ export async function login(
   if (!(await verifyPassword(password, found.passwordHash))) {
     return undefined;
   }
-  // Read again: the Employee can be deactivated during the password check.
+  // Read again: the Employee can be deactivated or get a new password during the
+  // password check.
   // Nothing may be awaited between this and createSession.
   const employee = db
     .select(employeeColumns)
     .from(employees)
-    .where(and(eq(employees.id, found.id), eq(employees.isActive, true)))
+    .where(
+      and(
+        eq(employees.id, found.id),
+        eq(employees.isActive, true),
+        eq(employees.passwordHash, found.passwordHash),
+      ),
+    )
     .get();
   if (!employee) {
     return undefined;
