@@ -18,7 +18,7 @@ After `implement`, leave the changes uncommitted, even though the skill says to 
 
 1. Commit all uncommitted changes that belong to the ticket.
 2. Complete the ticket in its tracker:
-   - **Markdown file**: set `Status:` to `done`, commit that change, then push the commits.
+   - **Markdown file**: set `Status:` to `done` and check off (`- [x]`) every acceptance criterion that is met, commit that change, then push the commits. Leave an unmet criterion unchecked and tell the user about it.
    - **GitHub Issues**: push the commits, then close the issue.
 
 Write commit messages in English, in Conventional Commits format. In every ticket commit, include the ticket's number and name, for example `01-register`. For GitHub Issues, include the issue number.
