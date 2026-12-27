@@ -1,4 +1,9 @@
-import { randomBytes, type ScryptOptions, scrypt } from "node:crypto";
+import {
+  randomBytes,
+  type ScryptOptions,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
 
 // An OWASP-recommended scrypt cost: about 16 MB of memory per hash.
 const COST = { N: 16384, r: 8, p: 5 };
@@ -17,6 +22,20 @@ export async function hashPassword(password: string): Promise<string> {
     salt.toString("base64"),
     key.toString("base64"),
   ].join("$");
+}
+
+/** Checks a password against a hash from `hashPassword`, using the cost stored in it. */
+export async function verifyPassword(
+  password: string,
+  passwordHash: string,
+): Promise<boolean> {
+  const [, N, r, p, salt = "", key = ""] = passwordHash.split("$");
+  const actual = await deriveKey(password, Buffer.from(salt, "base64"), {
+    N: Number(N),
+    r: Number(r),
+    p: Number(p),
+  });
+  return timingSafeEqual(actual, Buffer.from(key, "base64"));
 }
 
 // Not promisify(scrypt): its types lose the overload that accepts options.

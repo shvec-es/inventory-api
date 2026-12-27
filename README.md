@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login for Employees and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -42,6 +42,7 @@ The defaults work without any setup. To change them, copy `.env.example` to `.en
 | --------------- | --------------------- | ------------------------------------------------------------ |
 | `PORT`          | `3000`                | HTTP port, 1 to 65535                                        |
 | `DATABASE_PATH` | `./data/inventory.db` | SQLite file; it and its parent folder are created if missing |
+| `COOKIE_SECURE` | `false`               | `true` or `false`; must be `true` when served over HTTPS     |
 
 ## Commands
 
@@ -60,28 +61,71 @@ The defaults work without any setup. To change them, copy `.env.example` to `.en
 
 ## API
 
-`GET /health` runs a test query against the database.
+Every route requires a session, except `GET /health` and `POST /auth/login`. This includes routes that do not exist: without a session they return 401, not 404. In `src/app.ts`, a route is protected if it is registered after `requireSession`.
+
+Without a valid session, a protected route returns `401` with the code `UNAUTHENTICATED`.
+
+### `GET /health`
+
+Runs a test query against the database.
 
 - `200 {"status":"ok"}`: the server and the database work.
 - `503 {"status":"error"}`: the database is unavailable.
 
-Other errors use one format: `{"error":{"code":"NOT_FOUND","message":"Route not found"}}`.
+### `POST /auth/login`
+
+Takes a JSON body with `email` and `password`. The case of the email does not matter.
+
+- `200`: returns the Employee and sets the `session` cookie. The session lasts seven days and using it does not extend it. An Employee can have several sessions at once.
+- `400 VALIDATION_ERROR`: the body is not valid JSON, or a field is missing, invalid or unknown.
+- `401 INVALID_CREDENTIALS`: the email or the password is wrong. The response does not say which.
+
+An Employee looks like this:
+
+```json
+{
+  "id": 1,
+  "name": "Olena Koval",
+  "email": "olena@example.com",
+  "isAdmin": true,
+  "isActive": true,
+  "createdAt": "2026-03-01T10:00:00.000Z"
+}
+```
+
+### `GET /auth/me`
+
+Returns `200` with the signed-in Employee.
+
+To try it with curl, save the cookie at login and send it later. The first command reads the JSON body from the terminal, so the password stays out of the shell history: type `{"email":"...","password":"..."}`, press Enter, then Ctrl+D.
+
+```sh
+curl -c /tmp/inventory-cookies.txt -H 'Content-Type: application/json' \
+  -d @- http://localhost:3000/auth/login
+curl -b /tmp/inventory-cookies.txt http://localhost:3000/auth/me
+```
+
+### Errors
+
+Errors use one format, except for the health check: `{"error":{"code":"NOT_FOUND","message":"Route not found"}}`.
 
 ## Structure
 
 ```
 src/
-  routes/          URL to controller mapping
-  controllers/     HTTP requests and responses
-  services/        Logic and database queries
-  middleware/      Shared request and error handling
-  db/              Connection, schema and migration runner
-  config.ts        Environment variables
-  app.ts           Builds the Express app
-  server.ts        Starts the server
-  create-admin.ts  Command that creates an Admin
-tests/             Automated tests
-drizzle/           Generated migrations
+  routes/            URL to controller mapping
+  controllers/       HTTP requests and responses
+  services/          Logic and database queries
+  middleware/        Shared request and error handling
+  db/                Connection, schema and migration runner
+  config.ts          Environment variables
+  app.ts             Builds the Express app
+  api-error.ts       Error that is sent to the client as is
+  session-cookie.ts  Sets and reads the session cookie
+  server.ts          Starts the server
+  create-admin.ts    Command that creates an Admin
+tests/               Automated tests
+drizzle/             Generated migrations
 ```
 
 Decisions are recorded in `docs/adr/`.

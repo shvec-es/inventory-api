@@ -16,7 +16,9 @@ afterEach(() => {
 
 describe("GET /health", () => {
   it("responds 200 when the database answers", async () => {
-    const response = await request(createApp({ db })).get("/health");
+    const response = await request(createApp({ db, cookieSecure: false })).get(
+      "/health",
+    );
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "ok" });
@@ -26,7 +28,9 @@ describe("GET /health", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     db.$client.close();
 
-    const response = await request(createApp({ db })).get("/health");
+    const response = await request(createApp({ db, cookieSecure: false })).get(
+      "/health",
+    );
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ status: "error" });

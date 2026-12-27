@@ -2,11 +2,24 @@ import express, { type Express } from "express";
 import type { Db } from "./db/client.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFound } from "./middleware/not-found.js";
+import { requireSession } from "./middleware/require-session.js";
+import { authRoutes, loginRoutes } from "./routes/auth.routes.js";
 import { healthRoutes } from "./routes/health.routes.js";
 
-export function createApp({ db }: { db: Db }): Express {
+export function createApp({
+  db,
+  cookieSecure,
+}: {
+  db: Db;
+  cookieSecure: boolean;
+}): Express {
   const app = express();
+  // Public routes. Everything after requireSession needs a session.
   app.use(healthRoutes(db));
+  app.use(loginRoutes(db, { cookieSecure }));
+
+  app.use(requireSession(db));
+  app.use(authRoutes());
   app.use(notFound);
   app.use(errorHandler);
   return app;

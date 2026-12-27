@@ -11,3 +11,12 @@ export const employees = sqliteTable("employees", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+export const sessions = sqliteTable("sessions", {
+  // The SHA-256 hash of the token; the token itself is never stored.
+  tokenHash: text("token_hash").primaryKey(),
+  employeeId: integer("employee_id")
+    .notNull()
+    .references(() => employees.id),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+});

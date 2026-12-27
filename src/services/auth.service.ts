@@ -1,0 +1,37 @@
+import { eq } from "drizzle-orm";
+import type { Db } from "../db/client.js";
+import { employees } from "../db/schema.js";
+import { type Employee, employeeColumns } from "./employee.service.js";
+import { hashPassword, verifyPassword } from "./password.service.js";
+import { createSession } from "./session.service.js";
+
+export interface Credentials {
+  /** Trimmed and lowercased, as stored. */
+  email: string;
+  password: string;
+}
+
+/** Starts a session, or returns `undefined` if the credentials are wrong. */
+export async function login(
+  db: Db,
+  { email, password }: Credentials,
+): Promise<{ employee: Employee; token: string } | undefined> {
+  const found = db
+    .select({ employee: employeeColumns, passwordHash: employees.passwordHash })
+    .from(employees)
+    .where(eq(employees.email, email))
+    .get();
+  if (!found) {
+    // Take as long as for a wrong password, so that the response time does not
+    // reveal which emails exist.
+    await hashPassword(password);
+    return undefined;
+  }
+  if (!(await verifyPassword(password, found.passwordHash))) {
+    return undefined;
+  }
+  return {
+    employee: found.employee,
+    token: createSession(db, found.employee.id),
+  };
+}

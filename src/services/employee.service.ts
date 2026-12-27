@@ -6,9 +6,11 @@ import { hashPassword } from "./password.service.js";
 
 export type Employee = Omit<typeof employees.$inferSelect, "passwordHash">;
 
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
+
 const newEmployeeSchema = z.object({
   name: z.string().trim().min(1).max(100),
-  email: z.string().trim().toLowerCase().pipe(z.email()),
+  email: emailSchema,
   password: z.string().min(12).max(128),
 });
 
@@ -21,7 +23,8 @@ export class EmailTakenError extends Error {
   }
 }
 
-const employeeColumns = {
+/** Every column except the password hash. */
+export const employeeColumns = {
   id: employees.id,
   name: employees.name,
   email: employees.email,
