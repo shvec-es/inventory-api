@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -75,6 +75,8 @@ Every route requires a session, except `GET /health` and `POST /auth/login`. Thi
 Without a valid session, a protected route returns `401` with the code `UNAUTHENTICATED`.
 
 The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. The one exception is an `id` with broken percent-encoding, such as `%`: Express rejects it before the Admin check, so the response is `400`. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
+
+Any Employee can read Products. Only an Admin can create them; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
 
 ### `GET /health`
 
@@ -161,6 +163,44 @@ Sets a new password for an Employee and ends all their sessions. Only an Admin c
 - `204`: the new password works and the old one does not. A deactivated Employee stays inactive.
 - `400 VALIDATION_ERROR`: the `id` is not a positive integer, the body is not valid JSON, the password is missing or invalid, or there is an unknown field. The old password and sessions keep working.
 - `404 EMPLOYEE_NOT_FOUND`: no Employee has this `id`.
+
+### `POST /products`
+
+Creates a Product. Only an Admin can use it. Takes a JSON body with three required fields:
+
+- `name`: 1 to 100 characters. Several Products can have the same name.
+- `sku`: 1 to 50 characters. It is stored in upper case, and no two Products can share it.
+- `unit`: `pcs`, `kg`, `l` or `m`.
+
+Responses:
+
+- `201`: returns the new Product.
+- `400 VALIDATION_ERROR`: the body is not valid JSON, or a field is missing, invalid or unknown.
+- `409 SKU_TAKEN`: another Product has this SKU in any letter case.
+
+A Product looks like this:
+
+```json
+{
+  "id": 1,
+  "name": "Цукор",
+  "sku": "SUGAR-1",
+  "unit": "kg",
+  "createdAt": "2026-12-29T10:00:00.000Z"
+}
+```
+
+### `GET /products`
+
+Returns `200` with an array of all Products. Any Employee can use it. The array is sorted by name in Ukrainian alphabetical order and has no pagination.
+
+### `GET /products/:id`
+
+Returns one Product. Any Employee can use it.
+
+- `200`: returns the Product.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer.
+- `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
 
 ### Errors
 

@@ -20,3 +20,16 @@ export const sessions = sqliteTable("sessions", {
     .references(() => employees.id),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+export const units = ["pcs", "kg", "l", "m"] as const;
+
+export const products = sqliteTable("products", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  // Always in upper case, so that letter case does not matter for uniqueness.
+  sku: text("sku").notNull().unique(),
+  unit: text("unit", { enum: units }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});

@@ -40,7 +40,7 @@ export const employeeColumns = {
 
 // SQLite compares text by character code, which puts "Є" and "І" before "А" and
 // capital letters before small ones.
-const nameOrder = new Intl.Collator("uk");
+export const nameOrder = new Intl.Collator("uk");
 
 /** Returns all Employees, active or not, sorted by name. */
 export function listEmployees(db: Db): Employee[] {
