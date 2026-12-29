@@ -85,13 +85,13 @@ Admins keep a list of Products, each with a name, an SKU and a Unit. Any Employe
 
 ### Validation
 
-| Field      | Rule                                                                                                 |
-| ---------- | ---------------------------------------------------------------------------------------------------- |
-| `name`     | Trimmed, 1 to 100 characters. Not unique.                                                            |
-| `sku`      | Trimmed, 1 to 50 characters, converted to upper case before it is stored and compared. Unique.       |
-| `unit`     | One of `pcs`, `kg`, `l`, `m`.                                                                        |
-| `quantity` | A JSON number greater than 0 and at most 1,000,000, with at most 3 decimal places; whole for `pcs`.  |
-| `comment`  | Optional. If present: trimmed, 1 to 500 characters.                                                  |
+| Field      | Rule                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `name`     | Trimmed, 1 to 100 characters. Not unique.                                                           |
+| `sku`      | Trimmed, 1 to 50 characters, converted to upper case before it is stored and compared. Unique.      |
+| `unit`     | One of `pcs`, `kg`, `l`, `m`.                                                                       |
+| `quantity` | A JSON number greater than 0 and at most 1,000,000, with at most 3 decimal places; whole for `pcs`. |
+| `comment`  | Optional. If present: trimmed, 1 to 500 characters.                                                 |
 
 - Convert the SKU to upper case in the application. SQLite's own case-insensitive comparison covers only ASCII, and an SKU can be Cyrillic.
 - Checking decimal places must tolerate floating point: `1.005` is valid although `1.005 * 1000` is not a whole number in JavaScript.
@@ -124,15 +124,15 @@ A Movement; `type` is `receipt` or `write-off`, and `comment` is `null` if there
 }
 ```
 
-| Route                           | Who      | Success                      |
-| ------------------------------- | -------- | ---------------------------- |
-| `POST /products`                | Admin    | `201` with the Product       |
-| `PATCH /products/:id`           | Admin    | `200` with the Product       |
-| `GET /products`                 | Employee | `200` with an array          |
-| `GET /products/:id`             | Employee | `200` with the Product       |
-| `POST /products/:id/receipts`   | Employee | `201` with the Movement      |
-| `POST /products/:id/write-offs` | Employee | `201` with the Movement      |
-| `GET /products/:id/movements`   | Employee | `200` with an array          |
+| Route                           | Who      | Success                 |
+| ------------------------------- | -------- | ----------------------- |
+| `POST /products`                | Admin    | `201` with the Product  |
+| `PATCH /products/:id`           | Admin    | `200` with the Product  |
+| `GET /products`                 | Employee | `200` with an array     |
+| `GET /products/:id`             | Employee | `200` with the Product  |
+| `POST /products/:id/receipts`   | Employee | `201` with the Movement |
+| `POST /products/:id/write-offs` | Employee | `201` with the Movement |
+| `GET /products/:id/movements`   | Employee | `200` with an array     |
 
 - `POST /products` takes `name`, `sku` and `unit`, all required.
 - `PATCH /products/:id` takes any of `name`, `sku` and `unit`, but at least one. Sending the current Unit is not an error, even after Movements. If any field is rejected, nothing changes.
@@ -143,14 +143,14 @@ A Movement; `type` is `receipt` or `write-off`, and `comment` is `null` if there
 
 ### Errors
 
-| Response                 | When                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------- |
-| `400 VALIDATION_ERROR`   | Invalid `id`, body or query parameter, including a fractional quantity for `pcs`              |
-| `401 UNAUTHENTICATED`    | No valid session                                                                              |
-| `403 FORBIDDEN`          | An Employee who is not an Admin creates or changes a Product, even with invalid data          |
-| `404 PRODUCT_NOT_FOUND`  | No Product has this `id`                                                                      |
-| `409 SKU_TAKEN`          | Another Product has this SKU in any letter case                                               |
-| `409 UNIT_LOCKED`        | The Unit would change, but the Product has Movements                                          |
+| Response                 | When                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `400 VALIDATION_ERROR`   | Invalid `id`, body or query parameter, including a fractional quantity for `pcs`               |
+| `401 UNAUTHENTICATED`    | No valid session                                                                               |
+| `403 FORBIDDEN`          | An Employee who is not an Admin creates or changes a Product, even with invalid data           |
+| `404 PRODUCT_NOT_FOUND`  | No Product has this `id`                                                                       |
+| `409 SKU_TAKEN`          | Another Product has this SKU in any letter case                                                |
+| `409 UNIT_LOCKED`        | The Unit would change, but the Product has Movements                                           |
 | `409 INSUFFICIENT_STOCK` | A Write-off is larger than the Stock. The message contains the current Stock. Nothing is saved |
 
 ### Consistency
