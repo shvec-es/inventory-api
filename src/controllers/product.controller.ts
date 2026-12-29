@@ -42,6 +42,6 @@ export function postProduct(db: Db): RequestHandler {
   };
 }
 
-function productNotFound(id: number): ApiError {
+export function productNotFound(id: number): ApiError {
   return new ApiError(404, "PRODUCT_NOT_FOUND", `No Product has the id ${id}`);
 }

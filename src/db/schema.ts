@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const employees = sqliteTable("employees", {
   id: integer("id").primaryKey(),
@@ -33,3 +33,30 @@ export const products = sqliteTable("products", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+/** Quantities are stored as integers in thousandths of the Unit. See ADR 0003. */
+export const QUANTITY_SCALE = 1000;
+
+export const movementTypes = ["receipt", "write-off"] as const;
+
+// Movements are never changed or deleted. See ADR 0003.
+export const movements = sqliteTable(
+  "movements",
+  {
+    id: integer("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    type: text("type", { enum: movementTypes }).notNull(),
+    // In units of 1 / QUANTITY_SCALE, always positive; the type gives the direction.
+    quantity: integer("quantity").notNull(),
+    comment: text("comment"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("movements_product_id_idx").on(table.productId)],
+);

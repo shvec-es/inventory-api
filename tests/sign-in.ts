@@ -29,3 +29,22 @@ export async function signIn(
   }
   return cookie;
 }
+
+const taras = {
+  name: "Taras Bondar",
+  email: "taras@example.com",
+  password: "another long password",
+};
+
+/** Registers Taras, who is not an Admin, and returns their `Cookie` header. */
+export async function signInTaras(
+  app: Express,
+  adminCookie: string,
+): Promise<string> {
+  await request(app)
+    .post("/employees")
+    .set("Cookie", adminCookie)
+    .send(taras)
+    .expect(201);
+  return signIn(app, taras);
+}

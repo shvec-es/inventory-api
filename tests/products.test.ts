@@ -3,14 +3,8 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import type { Db } from "../src/db/client.js";
-import { createOlena, signIn } from "./sign-in.js";
+import { createOlena, signIn, signInTaras } from "./sign-in.js";
 import { openTestDatabase } from "./test-database.js";
-
-const taras = {
-  name: "Taras Bondar",
-  email: "taras@example.com",
-  password: "another long password",
-};
 
 const sugar = { name: "Цукор", sku: "SUGAR-1", unit: "kg" };
 
@@ -45,16 +39,6 @@ function getOne(id: number | string, cookie = adminCookie) {
   return request(app).get(`/products/${id}`).set("Cookie", cookie);
 }
 
-/** Registers Taras, who is not an Admin, and returns their `Cookie` header. */
-async function signInTaras(): Promise<string> {
-  await request(app)
-    .post("/employees")
-    .set("Cookie", adminCookie)
-    .send(taras)
-    .expect(201);
-  return signIn(app, taras);
-}
-
 describe("POST /products", () => {
   it("creates a Product", async () => {
     const response = await create(sugar);
@@ -65,6 +49,7 @@ describe("POST /products", () => {
       name: "Цукор",
       sku: "SUGAR-1",
       unit: "kg",
+      stock: 0,
       createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
     });
   });
@@ -137,7 +122,7 @@ describe("POST /products", () => {
   });
 
   it("checks access before the data", async () => {
-    const tarasCookie = await signInTaras();
+    const tarasCookie = await signInTaras(app, adminCookie);
     for (const body of [sugar, { name: "" }, '{"name":']) {
       const anonymous = await create(body, "");
       expect(anonymous.status).toBe(401);
@@ -166,7 +151,7 @@ describe("GET /products", () => {
       created.set(name, body);
     }
 
-    const response = await list(await signInTaras());
+    const response = await list(await signInTaras(app, adminCookie));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(
@@ -189,7 +174,10 @@ describe("GET /products/:id", () => {
     await create({ ...sugar, sku: "OTHER" }).expect(201);
     const created = await create(sugar);
 
-    const response = await getOne(created.body.id, await signInTaras());
+    const response = await getOne(
+      created.body.id,
+      await signInTaras(app, adminCookie),
+    );
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(created.body);

@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products with their Stock, recording Receipts, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -76,7 +76,7 @@ Without a valid session, a protected route returns `401` with the code `UNAUTHEN
 
 The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. The one exception is an `id` with broken percent-encoding, such as `%`: Express rejects it before the Admin check, so the response is `400`. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
 
-Any Employee can read Products. Only an Admin can create them; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
+Any Employee can read Products and record Receipts. Only an Admin can create Products; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
 
 ### `GET /health`
 
@@ -174,7 +174,7 @@ Creates a Product. Only an Admin can use it. Takes a JSON body with three requir
 
 Responses:
 
-- `201`: returns the new Product.
+- `201`: returns the new Product, with a `stock` of 0.
 - `400 VALIDATION_ERROR`: the body is not valid JSON, or a field is missing, invalid or unknown.
 - `409 SKU_TAKEN`: another Product has this SKU in any letter case.
 
@@ -186,9 +186,12 @@ A Product looks like this:
   "name": "Цукор",
   "sku": "SUGAR-1",
   "unit": "kg",
+  "stock": 12.5,
   "createdAt": "2026-12-29T10:00:00.000Z"
 }
 ```
+
+`stock` is the quantity in the warehouse now, in the Product's Unit. It is computed from the Product's Movements and is 0 if there are none.
 
 ### `GET /products`
 
@@ -201,6 +204,34 @@ Returns one Product. Any Employee can use it.
 - `200`: returns the Product.
 - `400 VALIDATION_ERROR`: the `id` is not a positive integer.
 - `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
+
+### `POST /products/:id/receipts`
+
+Records a Receipt, which adds a quantity to the Product's Stock. Any Employee can use it. Takes a JSON body:
+
+- `quantity`: required. A number greater than 0 and at most 1,000,000, with at most 3 decimal places. It must be whole if the Unit is `pcs`.
+- `comment`: optional, 1 to 500 characters.
+
+The Employee comes from the session and the time from the server, so the body cannot contain them.
+
+Responses:
+
+- `201`: returns the recorded Movement.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer, the body is not valid JSON, or a field is missing, invalid or unknown.
+- `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
+
+A Movement looks like this. `comment` is `null` if there is none:
+
+```json
+{
+  "id": 1,
+  "type": "receipt",
+  "quantity": 12.5,
+  "comment": "From the supplier",
+  "createdAt": "2026-12-29T10:05:00.000Z",
+  "employee": { "id": 2, "name": "Taras Bondar" }
+}
+```
 
 ### Errors
 
