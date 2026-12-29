@@ -3,19 +3,27 @@ import { ApiError } from "../api-error.js";
 import type { Db } from "../db/client.js";
 import {
   FractionalQuantityError,
+  InsufficientStockError,
+  type Movement,
   newMovementSchema,
-  recordReceipt,
+  recordMovement,
 } from "../services/movement.service.js";
 import { parseBody } from "./parse-body.js";
 import { parseId } from "./parse-id.js";
 import { productNotFound } from "./product.controller.js";
 
-export function postReceipt(db: Db): RequestHandler {
+export function postMovement(db: Db, type: Movement["type"]): RequestHandler {
   return (req, res) => {
     const id = parseId(req);
-    const receipt = parseBody(newMovementSchema, req);
+    const newMovement = parseBody(newMovementSchema, req);
     try {
-      const movement = recordReceipt(db, id, res.locals.employee, receipt);
+      const movement = recordMovement(
+        db,
+        id,
+        res.locals.employee,
+        type,
+        newMovement,
+      );
       if (!movement) {
         throw productNotFound(id);
       }
@@ -23,6 +31,9 @@ export function postReceipt(db: Db): RequestHandler {
     } catch (error) {
       if (error instanceof FractionalQuantityError) {
         throw new ApiError(400, "VALIDATION_ERROR", error.message);
+      }
+      if (error instanceof InsufficientStockError) {
+        throw new ApiError(409, "INSUFFICIENT_STOCK", error.message);
       }
       throw error;
     }

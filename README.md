@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products with their Stock, recording Receipts, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products with their Stock, recording Receipts and Write-offs, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -76,7 +76,7 @@ Without a valid session, a protected route returns `401` with the code `UNAUTHEN
 
 The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. The one exception is an `id` with broken percent-encoding, such as `%`: Express rejects it before the Admin check, so the response is `400`. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
 
-Any Employee can read Products and record Receipts. Only an Admin can create Products; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
+Any Employee can read Products and record Receipts and Write-offs. Only an Admin can create Products; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
 
 ### `GET /health`
 
@@ -232,6 +232,21 @@ A Movement looks like this. `comment` is `null` if there is none:
   "employee": { "id": 2, "name": "Taras Bondar" }
 }
 ```
+
+### `POST /products/:id/write-offs`
+
+Records a Write-off, which takes a quantity from the Product's Stock. Any Employee can use it. It takes the same JSON body as a Receipt, with the same rules.
+
+- `201`: returns the recorded Movement, with the `type` `write-off`.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer, the body is not valid JSON, or a field is missing, invalid or unknown.
+- `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
+- `409 INSUFFICIENT_STOCK`: the quantity is larger than the Stock. The message contains the current Stock, and nothing is recorded. Writing off exactly the whole Stock is allowed.
+
+### Correcting a mistake
+
+Movements cannot be changed or deleted. To correct a mistake, record an opposite Movement and explain it in the `comment`: a Write-off corrects a Receipt that was too large, and a Receipt corrects a Write-off that was too large. For example, if you recorded a Receipt of 15 instead of 10, record a Write-off of 5.
+
+A Receipt that was too large can be corrected only up to the current Stock.
 
 ### Errors
 

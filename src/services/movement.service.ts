@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
-import { movements, products, QUANTITY_SCALE } from "../db/schema.js";
+import { movements, QUANTITY_SCALE } from "../db/schema.js";
 import type { Employee } from "./employee.service.js";
+import { findProduct, type Product } from "./product.service.js";
 
 export type Movement = Omit<
   typeof movements.$inferSelect,
@@ -32,35 +32,44 @@ export class FractionalQuantityError extends Error {
   }
 }
 
+export class InsufficientStockError extends Error {
+  constructor({ stock, unit }: Product) {
+    super(`The Write-off is larger than the current Stock of ${stock} ${unit}`);
+    this.name = "InsufficientStockError";
+  }
+}
+
 /**
- * Records that the Employee received a quantity of the Product. Returns
- * `undefined` if there is no such Product, and throws `FractionalQuantityError`
- * if its Unit allows only whole quantities.
+ * Records a Receipt or a Write-off of the Product by the Employee. Returns
+ * `undefined` if there is no such Product. Throws `FractionalQuantityError` if
+ * its Unit allows only whole quantities, and `InsufficientStockError` if a
+ * Write-off is larger than the Stock.
  */
-export function recordReceipt(
+export function recordMovement(
   db: Db,
   productId: number,
   employee: Employee,
+  type: Movement["type"],
   { quantity, comment }: NewMovement,
 ): Movement | undefined {
   return db.transaction((tx) => {
-    const product = tx
-      .select({ unit: products.unit })
-      .from(products)
-      .where(eq(products.id, productId))
-      .get();
+    const product = findProduct(tx, productId);
     if (!product) {
       return undefined;
     }
     if (product.unit === "pcs" && !Number.isInteger(quantity)) {
       throw new FractionalQuantityError();
     }
+    // Exact: both numbers are whole thousandths divided by the same scale.
+    if (type === "write-off" && quantity > product.stock) {
+      throw new InsufficientStockError(product);
+    }
     const recorded = tx
       .insert(movements)
       .values({
         productId,
         employeeId: employee.id,
-        type: "receipt",
+        type,
         quantity: toStored(quantity),
         comment,
       })

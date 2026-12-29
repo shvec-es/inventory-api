@@ -41,7 +41,7 @@ const productColumns = {
 };
 
 /** Selects Products with their Stock, which is computed from the Movements. */
-function selectProducts(db: Db) {
+function selectProducts(db: Pick<Db, "select">) {
   return db
     .select(productColumns)
     .from(products)
@@ -57,7 +57,11 @@ export function listProducts(db: Db): Product[] {
     .sort((a, b) => nameOrder.compare(a.name, b.name));
 }
 
-export function findProduct(db: Db, id: number): Product | undefined {
+/** Also accepts a transaction, for a check that must be in it. */
+export function findProduct(
+  db: Pick<Db, "select">,
+  id: number,
+): Product | undefined {
   return selectProducts(db).where(eq(products.id, id)).get();
 }
 
