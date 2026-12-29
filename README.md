@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products with their Stock, recording Receipts and Write-offs, showing the history of Movements, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating, changing and listing Products with their Stock, recording Receipts and Write-offs, showing the history of Movements, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -76,7 +76,7 @@ Without a valid session, a protected route returns `401` with the code `UNAUTHEN
 
 The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. The one exception is an `id` with broken percent-encoding, such as `%`: Express rejects it before the Admin check, so the response is `400`. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
 
-Any Employee can read Products and their Movements, and record Receipts and Write-offs. Only an Admin can create Products; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
+Any Employee can read Products and their Movements, and record Receipts and Write-offs. Only an Admin can create or change Products; for any other Employee, `POST /products` and `PATCH /products/:id` return the same `403`, also before they check the data, with the same exception for a broken `id`.
 
 ### `GET /health`
 
@@ -204,6 +204,20 @@ Returns one Product. Any Employee can use it.
 - `200`: returns the Product.
 - `400 VALIDATION_ERROR`: the `id` is not a positive integer.
 - `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
+
+### `PATCH /products/:id`
+
+Changes a Product. Only an Admin can use it. Takes a JSON body with at least one of `name`, `sku` and `unit`, with the same rules as in `POST /products`. Fields that are not sent stay the same, and so does the Stock.
+
+The Unit is locked after the first Movement, even if the Stock is 0 again, so that recorded quantities keep their meaning.
+
+- `200`: returns the changed Product. Sending the current values, including the Product's own SKU in any letter case or its current Unit, is not an error.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer, the body is not valid JSON or has no fields, or a field is invalid or unknown.
+- `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
+- `409 SKU_TAKEN`: another Product has this SKU in any letter case.
+- `409 UNIT_LOCKED`: the Unit would change, but the Product has Movements.
+
+If any field is rejected, nothing changes.
 
 ### `POST /products/:id/receipts`
 

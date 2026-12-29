@@ -18,10 +18,26 @@ export const newProductSchema = z.strictObject({
 /** Already validated and normalized by `newProductSchema`. */
 export type NewProduct = z.output<typeof newProductSchema>;
 
+export const productChangesSchema = newProductSchema
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, {
+    error: "Must contain at least one field to change",
+  });
+
+/** Already validated and normalized by `productChangesSchema`. */
+export type ProductChanges = z.output<typeof productChangesSchema>;
+
 export class SkuTakenError extends Error {
   constructor(sku: string) {
     super(`The SKU ${sku} is already taken`);
     this.name = "SkuTakenError";
+  }
+}
+
+export class UnitLockedError extends Error {
+  constructor() {
+    super("The Unit cannot change, because the Product has Movements");
+    this.name = "UnitLockedError";
   }
 }
 
@@ -72,13 +88,63 @@ export function createProduct(db: Db, product: NewProduct): Product {
     // A new Product has no Movements yet.
     return { ...created, stock: 0 };
   } catch (error) {
-    // The SKU is the only unique column that an insert sets.
-    if (
-      error instanceof Database.SqliteError &&
-      error.code === "SQLITE_CONSTRAINT_UNIQUE"
-    ) {
-      throw new SkuTakenError(product.sku);
-    }
-    throw error;
+    throw isUniqueViolation(error) ? new SkuTakenError(product.sku) : error;
   }
+}
+
+/**
+ * Changes only the given fields. Returns `undefined` if there is no such
+ * Product. Throws `UnitLockedError` if the Unit would change but the Product has
+ * Movements, and `SkuTakenError` if another Product has the SKU.
+ */
+export function changeProduct(
+  db: Db,
+  id: number,
+  changes: ProductChanges,
+): Product | undefined {
+  return db.transaction((tx) => {
+    const product = findProduct(tx, id);
+    if (!product) {
+      return undefined;
+    }
+    if (
+      changes.unit !== undefined &&
+      changes.unit !== product.unit &&
+      hasMovements(tx, id)
+    ) {
+      throw new UnitLockedError();
+    }
+    try {
+      const changed = tx
+        .update(products)
+        .set(changes)
+        .where(eq(products.id, id))
+        .returning()
+        .get();
+      return { ...changed, stock: product.stock };
+    } catch (error) {
+      throw changes.sku !== undefined && isUniqueViolation(error)
+        ? new SkuTakenError(changes.sku)
+        : error;
+    }
+  });
+}
+
+/** Stock cannot tell this, because it is also 0 after equal Movements. */
+function hasMovements(db: Pick<Db, "select">, productId: number): boolean {
+  const movement = db
+    .select({ id: movements.id })
+    .from(movements)
+    .where(eq(movements.productId, productId))
+    .limit(1)
+    .get();
+  return movement !== undefined;
+}
+
+/** The SKU is the only unique column of a Product that a write sets. */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Database.SqliteError &&
+    error.code === "SQLITE_CONSTRAINT_UNIQUE"
+  );
 }
