@@ -55,6 +55,12 @@ function writeOff(
     .send(body);
 }
 
+function history(id: number | string, query = "", cookie = adminCookie) {
+  return request(app)
+    .get(`/products/${id}/movements${query}`)
+    .set("Cookie", cookie);
+}
+
 /** Returns the Stock, after checking that the list and `GET /products/:id` agree. */
 async function getStock(id: number): Promise<number> {
   const list = await request(app)
@@ -361,5 +367,128 @@ describe("POST /products/:id/write-offs", () => {
       expect(response.body.error.code).toBe("UNAUTHENTICATED");
     }
     expect(await getStock(id)).toBe(1);
+  });
+});
+
+describe("GET /products/:id/movements", () => {
+  it("returns the Product's Movements to any Employee, newest first, as they were recorded", async () => {
+    const id = await createProduct("kg");
+    const other = await createProduct("l");
+    const tarasCookie = await signInTaras(app, adminCookie);
+    const first = await receive(id, { quantity: 12.5, comment: "Supplier" });
+    await receive(other, { quantity: 5 }).expect(201);
+    const second = await writeOff(id, { quantity: 1.005 }, tarasCookie);
+    await writeOff(id, { quantity: 100 }).expect(409);
+    const third = await receive(id, { quantity: 0.001 });
+
+    const response = await history(id, "", tarasCookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([third.body, second.body, first.body]);
+    expect(response.body[1].employee.name).toBe("Taras Bondar");
+    expect(response.text).not.toContain("@example.com");
+  });
+
+  it("returns an empty array for a Product without Movements", async () => {
+    const response = await history(await createProduct());
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it("keeps the Employee who recorded a Movement after they are deactivated", async () => {
+    const id = await createProduct();
+    const tarasCookie = await signInTaras(app, adminCookie);
+    const recorded = await receive(id, { quantity: 1 }, tarasCookie);
+    const { employee } = recorded.body;
+    await request(app)
+      .post(`/employees/${employee.id}/deactivate`)
+      .set("Cookie", adminCookie)
+      .expect(204);
+
+    const response = await history(id);
+
+    expect(response.body).toEqual([recorded.body]);
+    expect(employee).toEqual({ id: expect.any(Number), name: "Taras Bondar" });
+  });
+
+  it("returns every Movement exactly once when `before` is followed page by page", async () => {
+    const id = await createProduct("kg");
+    const other = await createProduct("l");
+    const recorded: number[] = [];
+    for (let index = 0; index < 5; index++) {
+      const { body } = await receive(id, { quantity: 1 }).expect(201);
+      recorded.unshift(body.id);
+      await receive(other, { quantity: 1 }).expect(201);
+    }
+
+    const pages: number[][] = [];
+    let query = "?limit=2";
+    do {
+      const { body } = await history(id, query).expect(200);
+      pages.push(body.map((movement: { id: number }) => movement.id));
+      query = `?limit=2&before=${pages.at(-1)?.at(-1)}`;
+    } while (pages.at(-1)?.length && pages.length < 10);
+
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 1, 0]);
+    expect(pages.flat()).toEqual(recorded);
+  });
+
+  it("returns 50 Movements by default and up to 200 on request", async () => {
+    const id = await createProduct();
+    for (let index = 0; index < 201; index++) {
+      await receive(id, { quantity: 1 }).expect(201);
+    }
+
+    expect((await history(id)).body).toHaveLength(50);
+    expect((await history(id, "?limit=1")).body).toHaveLength(1);
+    expect((await history(id, "?limit=200")).body).toHaveLength(200);
+  });
+
+  it("rejects an invalid query", async () => {
+    const id = await createProduct();
+    for (const query of [
+      "?limit=0",
+      "?limit=201",
+      "?limit=-1",
+      "?limit=1.5",
+      "?limit=abc",
+      "?limit=",
+      "?limit=1e1",
+      "?limit=1&limit=2",
+      "?before=0",
+      "?before=-1",
+      "?before=1.5",
+      "?before=abc",
+      "?before=",
+      "?offset=1",
+    ]) {
+      const response = await history(id, query);
+
+      expect.soft(response.status, query).toBe(400);
+      expect.soft(response.body, query).toEqual({
+        error: { code: "VALIDATION_ERROR", message: expect.any(String) },
+      });
+    }
+  });
+
+  it("responds 404 to an unknown Product and 400 to an invalid id", async () => {
+    const unknown = await history(999);
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.error.code).toBe("PRODUCT_NOT_FOUND");
+
+    for (const id of ["abc", "0", "-1", "1.5", "%"]) {
+      const response = await history(id);
+
+      expect(response.status, id).toBe(400);
+      expect(response.body.error.code, id).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("responds 401 without a session", async () => {
+    const response = await history(await createProduct(), "", "");
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHENTICATED");
   });
 });

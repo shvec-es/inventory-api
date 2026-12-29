@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products with their Stock, recording Receipts and Write-offs, and a command that creates Admins.
+Inventory API for a small store. So far it has a health check, login and logout for Employees, registering, listing, deactivating and activating Employees, setting their passwords, creating and listing Products with their Stock, recording Receipts and Write-offs, showing the history of Movements, and a command that creates Admins.
 
 Stack: TypeScript, Node.js, Express, Drizzle ORM, SQLite, Zod.
 
@@ -76,7 +76,7 @@ Without a valid session, a protected route returns `401` with the code `UNAUTHEN
 
 The `/employees` routes below also require an Admin. For any other Employee they return `403` with the code `FORBIDDEN`, even if the request data is invalid. The one exception is an `id` with broken percent-encoding, such as `%`: Express rejects it before the Admin check, so the response is `400`. In `src/routes/employee.routes.ts`, each route needs `requireAdmin`.
 
-Any Employee can read Products and record Receipts and Write-offs. Only an Admin can create Products; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
+Any Employee can read Products and their Movements, and record Receipts and Write-offs. Only an Admin can create Products; for any other Employee, `POST /products` returns the same `403`, also before it checks the data.
 
 ### `GET /health`
 
@@ -241,6 +241,21 @@ Records a Write-off, which takes a quantity from the Product's Stock. Any Employ
 - `400 VALIDATION_ERROR`: the `id` is not a positive integer, the body is not valid JSON, or a field is missing, invalid or unknown.
 - `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
 - `409 INSUFFICIENT_STOCK`: the quantity is larger than the Stock. The message contains the current Stock, and nothing is recorded. Writing off exactly the whole Stock is allowed.
+
+### `GET /products/:id/movements`
+
+Returns the history of one Product: its Receipts and Write-offs, the newest first. Any Employee can use it. A rejected Write-off is not in the history. A Movement keeps its Employee even after that Employee is deactivated.
+
+Query parameters, both optional:
+
+- `limit`: how many Movements to return, 1 to 200. The default is 50.
+- `before`: a positive integer. Only Movements with a smaller `id` are returned.
+
+To load older Movements, send the `id` of the last Movement you received as `before`, for example `GET /products/1/movements?limit=50&before=120`. An empty array means that there are no more.
+
+- `200`: returns an array of Movements. It is empty if the Product has none.
+- `400 VALIDATION_ERROR`: the `id` is not a positive integer, or a query parameter is invalid or unknown.
+- `404 PRODUCT_NOT_FOUND`: no Product has this `id`.
 
 ### Correcting a mistake
 

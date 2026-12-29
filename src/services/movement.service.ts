@@ -1,6 +1,12 @@
+import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
-import { movements, QUANTITY_SCALE } from "../db/schema.js";
+import {
+  employees,
+  movements,
+  products,
+  QUANTITY_SCALE,
+} from "../db/schema.js";
 import type { Employee } from "./employee.service.js";
 import { findProduct, type Product } from "./product.service.js";
 
@@ -39,6 +45,53 @@ export class InsufficientStockError extends Error {
   }
 }
 
+const movementColumns = {
+  id: movements.id,
+  type: movements.type,
+  quantity: sql<number>`${movements.quantity}`.mapWith(
+    (stored: number) => stored / QUANTITY_SCALE,
+  ),
+  comment: movements.comment,
+  createdAt: movements.createdAt,
+};
+
+/**
+ * Returns at most `limit` Movements of the Product, newest first, or `undefined`
+ * if there is no such Product. With `before`, returns only Movements with a
+ * smaller `id`.
+ */
+export function listMovements(
+  db: Db,
+  productId: number,
+  { limit, before }: { limit: number; before?: number | undefined },
+): Movement[] | undefined {
+  // Not findProduct, because it would read the whole history to compute Stock.
+  const product = db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.id, productId))
+    .get();
+  if (!product) {
+    return undefined;
+  }
+  return db
+    .select({
+      ...movementColumns,
+      employee: { id: employees.id, name: employees.name },
+    })
+    .from(movements)
+    .innerJoin(employees, eq(movements.employeeId, employees.id))
+    .where(
+      and(
+        eq(movements.productId, productId),
+        before === undefined ? undefined : lt(movements.id, before),
+      ),
+    )
+    .orderBy(desc(movements.id))
+    .limit(limit)
+    .all();
+}
+
 /**
  * Records a Receipt or a Write-off of the Product by the Employee. Returns
  * `undefined` if there is no such Product. Throws `FractionalQuantityError` if
@@ -73,16 +126,10 @@ export function recordMovement(
         quantity: toStored(quantity),
         comment,
       })
-      .returning({
-        id: movements.id,
-        type: movements.type,
-        comment: movements.comment,
-        createdAt: movements.createdAt,
-      })
+      .returning(movementColumns)
       .get();
     return {
       ...recorded,
-      quantity,
       employee: { id: employee.id, name: employee.name },
     };
   });
